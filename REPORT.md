@@ -16,7 +16,7 @@ So sánh top-6 trên q01–q05: cả fixed lẫn heading đều tìm được í
 
 ## 3. Agentic
 
-Agent bắt đầu bằng search, dùng model nhanh đánh giá đủ ngữ cảnh và chọn search/open/follow hoặc answer; vòng lặp dừng khi trả lời, hết bước hoặc không thêm bằng chứng. Trung bình agentic dùng 2,1 lời gọi so với 1,0 của flat; token vào/ra tương ứng 1.678/105 so với 1.000/65. Chưa thu thập trace riêng cho ba trường hợp dừng ngay, follow_links và unanswerable; không suy diễn chúng từ bảng tổng hợp.
+Agent bắt đầu bằng search, dùng model nhanh đánh giá đủ ngữ cảnh và chọn search/open/follow hoặc answer; vòng lặp dừng khi trả lời, hết bước hoặc không thêm bằng chứng. Trung bình agentic dùng 2,1 lời gọi so với 1,0 của flat; token vào/ra tương ứng 1.678/105 so với 1.000/65. Trong trace chạy lại từ cache, q01 và q11 đều chọn answer ở bước 1; q24 thực hiện bốn search, lần cuối không thêm bằng chứng và dừng với sufficient=false. Chưa tìm được trace sử dụng follow_links.
 
 ## 4. Wiki
 
@@ -24,11 +24,11 @@ Index đầy đủ gồm 110 trang, 22 chủ đề, 16 trang gần trùng; ghi n
 
 ## 5. Knowledge graph
 
-Graph đầy đủ có 1.283 node và 4.753 cạnh: 110 Page, 266 Symbol, 203 Feature, 226 Value; 434 MENTIONS, 318 CONFIGURED_BY, 310 REQUIRES, 1.467 MENTIONED_IN và 866 RELATED. Index ghi nhận 110 lời gọi, 138.211 token vào và 82.984 token ra. Chưa có thống kê số triple bị loại theo từng lý do hay đánh giá thủ công triple sai lọt qua; bộ lọc evidence dựa trên trùng từ nên không đảm bảo quan hệ suy ra đúng.
+Graph đầy đủ có 1.283 node và 4.753 cạnh: 110 Page, 266 Symbol, 203 Feature, 226 Value; 434 MENTIONS, 318 CONFIGURED_BY, 310 REQUIRES, 1.467 MENTIONED_IN và 866 RELATED. Index ghi nhận 110 lời gọi, 138.211 token vào và 82.984 token ra. Ba triple hữu ích để tra cứu là map mode REQUIRES Leaflet, PDF export REQUIRES PDFKit (theo trang security) và PDF export IGNORES gradients (theo trang PDF export). Một triple sai lọt qua là PDF export REQUIRES SVG-to-PDFKit: câu nguồn nói thư viện này là tùy chọn, nhưng bộ lọc chỉ kiểm tra evidence xuất hiện, không kiểm tra quan hệ có phản ánh đúng ngữ nghĩa. Chưa có thống kê số triple bị loại theo từng lý do.
 
 ## 6. GraphRAG
 
-GraphRAG tạo seed bằng nhãn thực thể và BM25, mở rộng cạnh hai chiều tới hai hop, chặn mở rộng qua hub và chuyển cạnh cùng passage thành context. Với q11, graph có gold-page recall 1,0 nhưng câu trả lời vẫn chọn PDFKit, không nêu mâu thuẫn; flat cũng recall 1,0 và mắc cùng lỗi. Chưa đo thực nghiệm số node và chất lượng khi bỏ hub cut-off.
+GraphRAG tạo seed bằng nhãn thực thể và BM25, mở rộng cạnh hai chiều tới hai hop, chặn mở rộng qua hub và chuyển cạnh cùng passage thành context. Với q11, graph có gold-page recall 1,0 nhưng câu trả lời vẫn chọn PDFKit, không nêu mâu thuẫn; flat cũng recall 1,0 và mắc cùng lỗi. Sáu passage graph gồm trang security, PDF export, Rollup, architecture, Timeline React export và third-party libraries; top-6 flat cũng bao gồm security, PDF export, architecture và third-party libraries, ngoài ra có trang chủ và chart export. Với hub cut-off, subgraph có 268 node và 585 cạnh; bỏ cut-off tăng lên 621 node và 1.763 cạnh. Chưa đo chất lượng câu trả lời khi bỏ cut-off.
 
 ## 7. Benchmark và giới hạn
 
