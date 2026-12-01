@@ -53,8 +53,20 @@ def heading_chunks(page: dict, max_chars: int = 2000) -> list[dict]:
         if not body:
             return
         breadcrumb = " > ".join([page["title"]] + [text for _, text in path])
-        pieces, current = [], ""
-        for paragraph in re.split(r"\n\s*\n", body):
+        pieces, current, paragraphs, block = [], "", [], []
+        fenced = False
+        for line in body.splitlines():
+            if _FENCE.match(line):
+                fenced = not fenced
+            if not line.strip() and not fenced:
+                if block:
+                    paragraphs.append("\n".join(block))
+                    block = []
+            else:
+                block.append(line)
+        if block:
+            paragraphs.append("\n".join(block))
+        for paragraph in paragraphs:
             if current and len(current) + len(paragraph) + 2 > max_chars:
                 pieces.append(current)
                 current = ""
