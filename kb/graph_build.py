@@ -82,8 +82,27 @@ def deterministic_layer(g: nx.MultiDiGraph, pages: list[dict]) -> None:
     Edge attributes: relation, layer="deterministic", source=<page slug or "api">.
     Only add NEXT / LINKS_TO edges to pages that exist in `pages`.
     """
-    # Part 5 — TODO: nodes + IN_SECTION, NEXT, LINKS_TO, MENTIONS, MEMBER_OF
-    raise NotImplementedError("TODO(Part 5): nodes + IN_SECTION, NEXT, LINKS_TO, MENTIONS, MEMBER_OF")
+    slugs = {p["slug"] for p in pages}
+    members = set()
+    for p in pages:
+        slug, section = p["slug"], p.get("section", "")
+        node = f"page:{slug}"
+        g.add_node(node, type="Page", label=p["title"], title=p["title"], section=section)
+        g.add_node(f"section:{section}", type="Section", label=section)
+        g.add_edge(node, f"section:{section}", relation="IN_SECTION", layer="deterministic", source=slug)
+        for target, relation in [(p.get("next"), "NEXT"), *((link, "LINKS_TO") for link in p.get("links", []))]:
+            if target in slugs:
+                g.add_edge(node, f"page:{target}", relation=relation, layer="deterministic", source=slug)
+        for symbol in set(p.get("symbols", [])):
+            sym = f"sym:{symbol}"
+            g.add_node(sym, type="Symbol", label=symbol)
+            g.add_edge(node, sym, relation="MENTIONS", layer="deterministic", source=slug)
+            if "." in symbol:
+                obj = symbol.split(".", 1)[0]
+                g.add_node(f"obj:{obj}", type="Object", label=obj)
+                if (sym, obj) not in members:
+                    g.add_edge(sym, f"obj:{obj}", relation="MEMBER_OF", layer="deterministic", source="api")
+                    members.add((sym, obj))
 
 
 # ------------------------------------------------------------------ (b) layer
@@ -91,8 +110,24 @@ def extract_triples(page: dict) -> list[dict]:
     """Call the strong model with EXTRACT_SYSTEM on one page and return only VALID triples:
     relation in RELATIONS, non-empty head/tail, evidence_ok(...) True. Unknown types become
     "Feature". Add "source": page slug to every triple."""
-    # Part 5 — TODO: prompt, parse a JSON array, validate against the ontology + evidence
-    raise NotImplementedError("TODO(Part 5): prompt, parse a JSON array, validate against the ontology + evidence")
+    prompt = f"Title: {page['title']}\nSlug: {page['slug']}\n\n{page['markdown']}"
+    result = llm.parse_json(llm.chat(prompt, system=EXTRACT_SYSTEM, tier="strong"), default=[])
+    if not isinstance(result, list):
+        return []
+    out = []
+    for item in result:
+        if not isinstance(item, dict):
+            continue
+        head, tail, evidence = item.get("head"), item.get("tail"), item.get("evidence")
+        if not all(isinstance(s, str) and s.strip() for s in (head, tail, evidence)):
+            continue
+        if item.get("relation") not in RELATIONS or not evidence_ok(evidence, page["markdown"]):
+            continue
+        out.append({"head": head.strip(), "tail": tail.strip(), "relation": item["relation"],
+                    "head_type": item.get("head_type") if item.get("head_type") in ENTITY_TYPES else "Feature",
+                    "tail_type": item.get("tail_type") if item.get("tail_type") in ENTITY_TYPES else "Feature",
+                    "evidence": evidence, "source": page["slug"]})
+    return out
 
 
 def llm_layer(g: nx.MultiDiGraph, pages: list[dict]) -> list[dict]:
@@ -138,8 +173,26 @@ def derived_layer(g: nx.MultiDiGraph, min_shared: int = 2) -> None:
         neighbours; attribute weight = number shared.
     Use layer="derived".
     """
-    # Part 5 — TODO: MENTIONED_IN from llm edges, RELATED from shared neighbours
-    raise NotImplementedError("TODO(Part 5): MENTIONED_IN from llm edges, RELATED from shared neighbours")
+    concepts = defaultdict(set)
+    mentions = set()
+    for u, v, d in list(g.edges(data=True)):
+        if d.get("relation") == "MENTIONS":
+            concepts[u].add(v)
+        if d.get("layer") == "llm":
+            page = f"page:{d.get('source', '')}"
+            if page in g:
+                for entity in (u, v):
+                    mentions.add((entity, page))
+                    concepts[page].add(entity)
+    for entity, page in sorted(mentions):
+        g.add_edge(entity, page, relation="MENTIONED_IN", layer="derived", source=page[5:])
+    pages = sorted(concepts)
+    for i, a in enumerate(pages):
+        for b in pages[i + 1:]:
+            weight = len(concepts[a] & concepts[b])
+            if weight >= min_shared:
+                for u, v in ((a, b), (b, a)):
+                    g.add_edge(u, v, relation="RELATED", layer="derived", source="derived", weight=weight)
 
 
 # --------------------------------------------------------- stretch: similar layer
@@ -153,8 +206,24 @@ def similar_layer(g: nx.MultiDiGraph, min_jaccard: float = 0.5, min_pages: int =
     Returns the number of similar pairs (each pair adds two edges).
     Only runs with `python -m kb.graph_build --similar`, so the default graph stays unchanged.
     """
-    # Part 5 — TODO: (stretch) Jaccard of the page sets of same-type concepts
-    raise NotImplementedError("TODO(Part 5): (stretch) Jaccard of the page sets of same-type concepts")
+    pages = defaultdict(set)
+    for u, v, d in g.edges(data=True):
+        if d.get("relation") == "MENTIONS":
+            pages[v].add(u)
+        elif d.get("relation") == "MENTIONED_IN":
+            pages[u].add(v)
+    nodes = sorted(n for n in pages if len(pages[n]) >= min_pages)
+    count = 0
+    for i, a in enumerate(nodes):
+        for b in nodes[i + 1:]:
+            if g.nodes[a].get("type") != g.nodes[b].get("type"):
+                continue
+            score = len(pages[a] & pages[b]) / len(pages[a] | pages[b])
+            if score >= min_jaccard:
+                count += 1
+                for u, v in ((a, b), (b, a)):
+                    g.add_edge(u, v, relation="SIMILAR_TO", layer="similar", source="similar", weight=round(score, 2))
+    return count
 
 
 # ------------------------------------------------------------------- build
