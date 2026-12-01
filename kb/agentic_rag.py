@@ -54,7 +54,7 @@ def tool_search(query: str, k: int = 4) -> list[dict]:
 
 
 def tool_open_page(slug: str) -> list[dict]:
-    page = _pages().get(slug.strip().strip("[]"))
+    page = _pages().get(slug.strip().strip("[]").split("#", 1)[0])
     if not page:
         return []
     return [{"id": f"{page['slug']}#page", "slug": page["slug"],
@@ -62,7 +62,7 @@ def tool_open_page(slug: str) -> list[dict]:
 
 
 def tool_follow_links(slug: str) -> list[dict]:
-    page = _pages().get(slug.strip().strip("[]"))
+    page = _pages().get(slug.strip().strip("[]").split("#", 1)[0])
     if not page:
         return []
     lines = [f"- {s}: {_pages()[s]['title']}" for s in page["links"] if s in _pages()]

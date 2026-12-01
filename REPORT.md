@@ -16,7 +16,7 @@ So sánh top-6 trên q01–q05: cả fixed lẫn heading đều tìm được í
 
 ## 3. Agentic
 
-Agent bắt đầu bằng search, dùng model nhanh đánh giá đủ ngữ cảnh và chọn search/open/follow hoặc answer; vòng lặp dừng khi trả lời, hết bước hoặc không thêm bằng chứng. Trung bình agentic dùng 2,1 lời gọi so với 1,0 của flat; token vào/ra tương ứng 1.678/105 so với 1.000/65. Trong trace chạy lại từ cache, q01 và q11 đều chọn answer ở bước 1; q24 thực hiện bốn search, lần cuối không thêm bằng chứng và dừng với sufficient=false. Chạy lại 25 câu không tìm được trace sử dụng follow_links; không có ví dụ thực tế cho hành động này.
+Agent bắt đầu bằng search, dùng model nhanh đánh giá đủ ngữ cảnh và chọn search/open/follow hoặc answer; vòng lặp dừng khi trả lời, hết bước hoặc không thêm bằng chứng. Trung bình agentic dùng 2,1 lời gọi so với 1,0 của flat; token vào/ra tương ứng 1.678/105 so với 1.000/65. Trong trace chạy lại từ cache, q01 và q11 đều chọn answer ở bước 1; q24 thực hiện bốn search, lần cuối không thêm bằng chứng và dừng với sufficient=false. Chạy lại 25 câu không tìm được trace sử dụng follow_links. Với câu hỏi bổ sung “Which pages are linked from the Graph Nexus map mode documentation, and what do those linked pages cover?”, trace sau sửa chuẩn hóa slug là open_page → follow_links → answer (ba bước); hai tool mỗi lần thêm một mục evidence. Trace này chứng minh nhánh tool chạy, không tự chứng minh nội dung trả lời về các trang liên kết là chính xác.
 
 ## 4. Wiki
 
